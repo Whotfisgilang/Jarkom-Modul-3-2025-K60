@@ -1,191 +1,105 @@
-# Jarkom-Modul-3-2025-K60
+# Jarkom-Modul-3-2025-K60    
 
 ## Anggota Kelompok
 
-| No | Nama                   | NRP         |
-|----|------------------------|-------------|
-| 1  | Gemilang Ananda Lingua | 5027241072  |
-| 2  | Afriza Tristan Calendra Rajasa | 5027241106  |
-
-# Setup dan Instalasi
+| Nama                    | NRP        |
+| ----------------------- | ---------- |
+| Gemilang Ananda Lingua  | 5027241072 |
+| Afriza Tristan Calendra Rajasa    | 5027241106 |
 
 ---
 
-## Soal 1 — Topologi dan Pembagian Subnet
+# Prefix IP
+
+| Kelompok | Prefix IP |
+| -------- | --------- |
+| K-60     | 192.241   |
+
+---
+
+## Soal 1 — Topologi dan IP Forwarding
+<img width="1316" height="837" alt="image" src="https://github.com/user-attachments/assets/8d909e5a-4933-43d2-8864-b90b20bb44ff" />
 
 ### Deskripsi
-Pada soal ini, diminta untuk membuat topologi jaringan sesuai dengan struktur kerajaan Middle Earth.  
-Durin berperan sebagai **router utama** dan penghubung ke jaringan luar (WAN).  
-Terdapat beberapa subnet besar:
-- **Kingdom of Dwarves** (Durin, Aldarion)
-- **Kingdom of Elves** (Gilgalad, Amandil)
-- **Kingdom of Humans** (Arveleg, Aranarth)
-- **Domain of Valar** (Elros, Pharazon, Minastir)
-- **Database Realm** (Palantir, Narvi)
-- **DNS Realm** (Erendis, Amdir)
+Membuat topologi jaringan Middle Earth berdasarkan subnet kelompok K-60.
 
-### Topologi
-*(tambahkan gambar topologi di sini)*
+### Langkah-langkah
+Kosongkan `resolv.conf` dan aktifkan IP forwarding di Durin (router):
+```bash
+rm /etc/resolv.conf
+touch /etc/resolv.conf
+sysctl -w net.ipv4.ip_forward=1
+```
+
+Coba ping antar host untuk memastikan konektivitas.
 
 ---
 
-### Configuration
+## Soal 2 — DHCP Server dan Relay
 
-- **Durin (Router + DHCP Relay)**
+### Aldarion (DHCP Server)
+Instal DHCP server:
 ```bash
-auto eth0
-iface eth0 inet dhcp
-
-auto eth1
-iface eth1 inet static
-    address 192.241.1.1
-    netmask 255.255.255.0
-
-auto eth2
-iface eth2 inet static
-    address 192.241.2.1
-    netmask 255.255.255.0
-
-auto eth3
-iface eth3 inet static
-    address 192.241.3.1
-    netmask 255.255.255.0
-
-auto eth4
-iface eth4 inet static
-    address 192.241.4.1
-    netmask 255.255.255.0
-```
-
-Aktifkan IP forwarding:
-```bash
-echo 1 > /proc/sys/net/ipv4/ip_forward
-sed -i 's/#net.ipv4.ip_forward=1/net.ipv4.ip_forward=1/' /etc/sysctl.conf
-sysctl -p
-```
-
-Tambahkan name server:
-```bash
-echo "nameserver 192.168.122.1" > /etc/resolv.conf
-```
-
----
-
-- **Aldarion (DHCP Server)**
-```bash
-auto eth0
-iface eth0 inet static
-    address 192.241.1.2
-    netmask 255.255.255.0
-    gateway 192.241.1.1
-```
-
-Tambahkan resolver DNS:
-```bash
-echo "nameserver 192.168.122.1" > /etc/resolv.conf
-apt update
-```
-
-Install DHCP server:
-```bash
+apt update -y
 apt install -y isc-dhcp-server
 ```
 
-Konfigurasi DHCP:
+Konfigurasi `/etc/dhcp/dhcpd.conf`:
 ```bash
-cat <<EOF > /etc/dhcp/dhcpd.conf
+default-lease-time 600;
+max-lease-time 7200;
+authoritative;
+
+# Subnet 1 (Human Clients)
 subnet 192.241.1.0 netmask 255.255.255.0 {
-    range 192.241.1.50 192.241.1.100;
-    option routers 192.241.1.1;
-    option broadcast-address 192.241.1.255;
-    option domain-name-servers 192.168.122.1;
+  range 192.241.1.6 192.241.1.34;
+  range 192.241.1.68 192.241.1.94;
+  option routers 192.241.1.1;
+  option broadcast-address 192.241.1.255;
+  option domain-name-servers 192.241.3.2;
 }
 
+# Subnet 2 (Elf Clients)
 subnet 192.241.2.0 netmask 255.255.255.0 {
-    range 192.241.2.50 192.241.2.100;
-    option routers 192.241.2.1;
-    option broadcast-address 192.241.2.255;
-    option domain-name-servers 192.168.122.1;
+  range 192.241.2.35 192.241.2.67;
+  range 192.241.2.96 192.241.2.121;
+  option routers 192.241.2.1;
+  option broadcast-address 192.241.2.255;
+  option domain-name-servers 192.241.3.2;
 }
 
+# Subnet 3 (Database Realm / Fixed)
 subnet 192.241.3.0 netmask 255.255.255.0 {
-    range 192.241.3.50 192.241.3.100;
-    option routers 192.241.3.1;
-    option broadcast-address 192.241.3.255;
-    option domain-name-servers 192.168.122.1;
+  host khamul {
+    hardware ethernet 02:42:04:df:0f:00;
+    fixed-address 192.241.3.95;
+  }
+  option routers 192.241.3.1;
+  option broadcast-address 192.241.3.255;
+  option domain-name-servers 192.241.3.2;
 }
 
+# Subnet 4 (Link ke Minastir)
 subnet 192.241.4.0 netmask 255.255.255.0 {
-    range 192.241.4.50 192.241.4.100;
-    option routers 192.241.4.1;
-    option broadcast-address 192.241.4.255;
-    option domain-name-servers 192.168.122.1;
+  option routers 192.241.4.1;
+  option broadcast-address 192.241.4.255;
+  option domain-name-servers 192.241.4.2;
 }
-EOF
-```
-
-Set interface DHCP:
-```bash
-echo 'INTERFACESv4="eth0"' > /etc/default/isc-dhcp-server
-service isc-dhcp-server restart
 ```
 
 ---
 
-- **Kingdom of Elves (Gilgalad, Amandil)**  
-Konfigurasi untuk klien DHCP di Kingdom of Elves:
-```bash
-auto eth0
-iface eth0 inet dhcp
-```
-
-- **Kingdom of Humans (Arveleg, Aranarth)**  
-Konfigurasi untuk klien DHCP di Kingdom of Humans:
-```bash
-auto eth0
-iface eth0 inet dhcp
-```
-
-- **Domain of Valar (Elros, Pharazon, Minastir)**  
-Konfigurasi untuk klien DHCP di Domain of Valar:
-```bash
-auto eth0
-iface eth0 inet dhcp
-```
-
-- **Database Realm (Palantir, Narvi)**  
-Konfigurasi untuk klien DHCP di Database Realm:
-```bash
-auto eth0
-iface eth0 inet dhcp
-```
-
-- **DNS Realm (Erendis, Amdir)**  
-Konfigurasi untuk klien DHCP di DNS Realm:
-```bash
-auto eth0
-iface eth0 inet dhcp
-```
-
----
-
-## Soal 2 — DHCP Relay
-
-### Deskripsi
-Pada soal ini, Durin berfungsi sebagai DHCP Relay agar subnet lain tetap dapat menerima IP dari Aldarion walau tidak terhubung langsung.
-
-Install DHCP relay:
+### Durin (DHCP Relay)
+Instal DHCP relay:
 ```bash
 apt install -y isc-dhcp-relay
 ```
 
-Konfigurasi relay:
+Konfigurasi `/etc/default/isc-dhcp-relay`:
 ```bash
-cat <<EOF > /etc/default/isc-dhcp-relay
-SERVERS="192.241.1.2"
+SERVERS="192.241.4.2"
 INTERFACES="eth1 eth2 eth3 eth4"
 OPTIONS=""
-EOF
 ```
 
 Restart service:
@@ -193,61 +107,157 @@ Restart service:
 service isc-dhcp-relay restart
 ```
 
----
-
-## Soal 3 — Klien DHCP
-
-### Deskripsi
-Setiap klien di jaringan (Gilgalad, Elros, dll.) harus mendapatkan IP otomatis dari DHCP server.
-
-- **Gilgalad**
-```bash
-auto eth0
-iface eth0 inet dhcp
-```
-- **Elros**
-```bash
-auto eth0
-iface eth0 inet dhcp
-```
-Setelah itu jalankan:
-```bash
-dhclient
-ip a
-ping -c 3 8.8.8.8
-```
+Verifikasi dengan `dhclient` di host lain:
+(kasih foto disini choon)
 
 ---
 
-## Soal 4 — NAT dan Internet Access
+## Soal 3 — DNS Forwarder (Minastir)
 
-Tambahkan NAT agar seluruh jaringan internal dapat mengakses internet:
+Instal Bind9:
 ```bash
-iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE -s 192.241.0.0/16
+apt install -y bind9
 ```
 
-Uji koneksi di semua node:
+Konfigurasi `/etc/bind/named.conf.options`:
 ```bash
-ping -c 3 8.8.8.8
-ping google.com
+options {
+    directory "/var/cache/bind";
+
+    forwarders {
+        192.168.122.1;
+    };
+
+    allow-query { any; };
+    listen-on { any; };
+    recursion yes;
+};
+```
+
+Atur `resolv.conf`:
+```bash
+echo "nameserver 127.0.0.1" > /etc/resolv.conf
+service named restart
+```
+
+### Uji Coba
+- Jalankan `dig` di Minastir, hasil harus menunjuk ke `127.0.0.1`
+- Jalankan `dig` di host lain, hasil harus menunjuk ke IP Minastir.
+
+(kasih foto disini choon)
+(kasih foto disini choon)
+
+---
+
+## Soal 4 — DNS Master & Slave
+
+### Erendis (DNS Master)
+`/etc/bind/named.conf.options`:
+```bash
+options {
+    directory "/var/cache/bind";
+    listen-on port 53 { any; };
+    listen-on-v6 { none; };
+    allow-query { 192.241.0.0/16; };
+    recursion yes;
+    auth-nxdomain no;
+    forwarders { 192.168.122.1; };
+};
+```
+
+`/etc/bind/named.conf.local`:
+```bash
+zone "k60.com" {
+    type master;
+    file "/etc/bind/zones/k60.com";
+    allow-transfer { 192.241.3.3; };
+};
+```
+
+`/etc/bind/zones/k60.com`:
+```bash
+$TTL    604800
+@   IN  SOA ns1.k60.com. admin.k60.com. (
+        2025102801 ; Serial
+        604800     ; Refresh
+        86400      ; Retry
+        2419200    ; Expire
+        604800 ) ; Negative Cache TTL
+
+@   IN  NS  ns1.k60.com.
+@   IN  NS  ns2.k60.com.
+
+ns1             IN  A   192.241.3.2
+ns2             IN  A   192.241.3.3
+
+palantir    IN  A   192.241.4.3
+elros       IN  A   192.241.1.6
+pharazon    IN  A   192.241.2.2
+elendil     IN  A   192.241.1.2
+isildur     IN  A   192.241.1.3
+anarion     IN  A   192.241.1.4
+galadriel   IN  A   192.241.2.6
+celeborn    IN  A   192.241.2.5
+oropher     IN  A   192.241.2.4
 ```
 
 ---
 
-## Soal 5 — Validasi DHCP Lease
-
-Cek lease di Aldarion:
+### Amdir (DNS Slave)
+`/etc/bind/named.conf.options`:
 ```bash
-cat /var/lib/dhcp/dhcpd.leases
+options {
+    directory "/var/cache/bind";
+    listen-on port 53 { any; };
+    listen-on-v6 { none; };
+    allow-query { 192.241.0.0/16; };
+    recursion yes;
+};
 ```
 
+`/etc/bind/named.conf.local`:
+```bash
+zone "k60.com" {
+    type slave;
+    masters { 192.241.3.2; };
+    file "/etc/bind/zones/k60.com";
+};
+```
+
+Restart bind9 di kedua server:
+```bash
+service named restart
+```
+
+Uji dengan `dig`:
+(kasih foto disini choon)
+(kasih foto disini choon)
+
 ---
 
-## Kesimpulan
+## Soal 5 — CNAME dan TXT Record
 
-- Durin berfungsi sebagai router utama dan DHCP relay.
-- Aldarion berfungsi sebagai DHCP server.
-- Semua klien berhasil mendapatkan IP secara dinamis.
-- Semua host dapat terhubung ke internet melalui NAT.
+Tambahkan pada `/etc/bind/zones/k60.com` di Erendis:
+```bash
+; Alias
+www         IN  CNAME k60.com.
 
----
+; TXT records (pesan rahasia)
+elros       IN  TXT "Cincin Sauron"
+pharazoan   IN  TXT "Aliansi Terakhir"
+```
+
+Restart bind9:
+```bash
+service named restart
+```
+
+### Uji Coba
+Gunakan:
+```bash
+dig elros.k60.com TXT
+dig pharazoan.k60.com TXT
+```
+
+(kasih foto disini choon)
+(kasih foto disini choon)
